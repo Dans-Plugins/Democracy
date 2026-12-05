@@ -65,3 +65,26 @@ For manual testing, place the JAR and the Medieval Factions JAR into a local Spi
 ## Questions
 
 Ask in the [Discord server](https://discord.gg/xXtuAQ2).
+
+## Architecture
+
+The election rules are a pure core behind ports, so they can leave the plugin as a standalone voting library:
+
+```
+commands (Bukkit) → VotingService → voting.core.Elections → voting.ports ← adapters
+```
+
+| Port (`dansplugins.democracy.voting.ports`) | Question it answers | Adapters |
+|---|---|---|
+| `ElectionStore` | Which election runs in this scope? Keep this change. | `LegacyJsonElectionStore` (plugin: the three JSON files), `InMemoryElectionStore` |
+| `Eligibility` | May this person vote, stand or administer here? | `FactionEligibility` (plugin: delegates to `FactionLookup`), `OpenEligibility` |
+| `IdSource` | What id does a new election get? | `RandomUuidIds` |
+| `java.time.Clock` (JDK) | What time is it? | `Clock.systemDefaultZone()` |
+| `NameDirectory` (plugin only, `dansplugins.democracy.ports`) | What is this player called? | `BukkitNameDirectory` |
+
+Rules:
+- `voting.model`, `voting.ports` and `voting.core` import nothing outside themselves except the JDK; nothing under `voting` imports Bukkit, Gson, Ponder or the rest of the plugin. `VotingArchitectureTest` enforces this.
+- One port or adapter per file.
+- Refusals are outcome values (`CastOutcome.ALREADY_VOTED`, ...), not exceptions; the commands turn them into chat messages.
+- To add a store: one class implementing `ElectionStore`, plus a test that extends `ElectionStoreContract`.
+- `ElectionCharacterizationTest` replays a scripted session and compares every message and data file with `src/test/resources/characterization/election-transcript.txt`. Re-record it (`-Dcharacterization.record=true`) only for an intended behaviour change.

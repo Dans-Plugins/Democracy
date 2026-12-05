@@ -1,10 +1,8 @@
 package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
-import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.objects.Candidate;
-import dansplugins.democracy.objects.Election;
-import dansplugins.democracy.services.StorageService;
+import dansplugins.democracy.voting.core.Elections;
+import dansplugins.democracy.voting.model.VoterId;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -19,14 +17,12 @@ import java.util.Arrays;
  */
 public class DropOutCommand extends AbstractPluginCommand {
     private final Democracy democracy;
-    private final PersistentData persistentData;
-    private final StorageService storageService;
+    private final Elections elections;
 
-    public DropOutCommand(Democracy democracy, PersistentData persistentData, StorageService storageService) {
+    public DropOutCommand(Democracy democracy, Elections elections) {
         super(new ArrayList<>(Arrays.asList("dropout")), new ArrayList<>(Arrays.asList("d.dropout")));
         this.democracy = democracy;
-        this.persistentData = persistentData;
-        this.storageService = storageService;
+        this.elections = elections;
     }
 
     @Override
@@ -43,23 +39,14 @@ public class DropOutCommand extends AbstractPluginCommand {
             return false;
         }
 
-        Election election = persistentData.getElectionForFaction(factionName);
-        if (election == null || !election.isCandidate(player.getUniqueId())) {
-            player.sendMessage(ChatColor.RED + "You are not currently a candidate in an election.");
-            return false;
+        switch (elections.withdraw(VoterId.of(player.getUniqueId().toString()), factionName)) {
+            case NOT_A_CANDIDATE:
+                player.sendMessage(ChatColor.RED + "You are not currently a candidate in an election.");
+                return false;
+            default:
+                player.sendMessage(ChatColor.GREEN + "You have dropped out of the election.");
+                return true;
         }
-
-        Candidate candidate = persistentData.getCandidate(election.getUUID(), player.getUniqueId());
-        if (candidate == null) {
-            player.sendMessage(ChatColor.RED + "Your candidacy record could not be found. You have not been dropped from the election.");
-            return false;
-        }
-
-        persistentData.removeCandidate(candidate);
-        election.removeCandidate(player.getUniqueId());
-        storageService.save();
-        player.sendMessage(ChatColor.GREEN + "You have dropped out of the election.");
-        return true;
     }
 
     @Override

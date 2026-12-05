@@ -1,10 +1,8 @@
 package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
-import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
-import dansplugins.democracy.objects.Election;
-import dansplugins.democracy.services.StorageService;
+import dansplugins.democracy.voting.core.Elections;
+import dansplugins.democracy.voting.model.VoterId;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -19,16 +17,12 @@ import java.util.Arrays;
  */
 public class RunCommand extends AbstractPluginCommand {
     private final Democracy democracy;
-    private final PersistentData persistentData;
-    private final CandidateFactory candidateFactory;
-    private final StorageService storageService;
+    private final Elections elections;
 
-    public RunCommand(Democracy democracy, PersistentData persistentData, CandidateFactory candidateFactory, StorageService storageService) {
+    public RunCommand(Democracy democracy, Elections elections) {
         super(new ArrayList<>(Arrays.asList("run")), new ArrayList<>(Arrays.asList("d.run")));
         this.democracy = democracy;
-        this.persistentData = persistentData;
-        this.candidateFactory = candidateFactory;
-        this.storageService = storageService;
+        this.elections = elections;
     }
 
     @Override
@@ -45,25 +39,20 @@ public class RunCommand extends AbstractPluginCommand {
             return false;
         }
 
-        Election election = persistentData.getElectionForFaction(factionName);
-        if (election == null) {
-            player.sendMessage(ChatColor.RED + "There is no election currently in progress in your faction.");
-            return false;
+        switch (elections.nominate(VoterId.of(player.getUniqueId().toString()), factionName)) {
+            case NO_ELECTION:
+                player.sendMessage(ChatColor.RED + "There is no election currently in progress in your faction.");
+                return false;
+            case ALREADY_CANDIDATE:
+                player.sendMessage(ChatColor.RED + "You are already a candidate in this election.");
+                return false;
+            case NOT_ELIGIBLE:
+                player.sendMessage(ChatColor.RED + "You may not run in this election.");
+                return false;
+            default:
+                player.sendMessage(ChatColor.GREEN + "You are now a candidate in the election.");
+                return true;
         }
-
-        if (election.isCandidate(player.getUniqueId())) {
-            player.sendMessage(ChatColor.RED + "You are already a candidate in this election.");
-            return false;
-        }
-
-        if (candidateFactory.createCandidate(player, election) == null) {
-            player.sendMessage(ChatColor.RED + "Your candidacy could not be recorded. You are not a candidate in this election.");
-            return false;
-        }
-
-        storageService.save();
-        player.sendMessage(ChatColor.GREEN + "You are now a candidate in the election.");
-        return true;
     }
 
     @Override

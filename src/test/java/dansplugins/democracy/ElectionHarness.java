@@ -7,9 +7,12 @@ import dansplugins.democracy.commands.RunCommand;
 import dansplugins.democracy.commands.StartCommand;
 import dansplugins.democracy.commands.VoteCommand;
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
-import dansplugins.democracy.factories.ElectionFactory;
-import dansplugins.democracy.factories.VoterFactory;
+import dansplugins.democracy.adapters.BukkitNameDirectory;
+import dansplugins.democracy.adapters.FactionEligibility;
+import dansplugins.democracy.adapters.LegacyJsonElectionStore;
+import dansplugins.democracy.voting.VotingService;
+import dansplugins.democracy.voting.core.Elections;
+import org.bukkit.Bukkit;
 import dansplugins.democracy.integrators.FactionLookup;
 import dansplugins.democracy.services.StorageService;
 import org.bukkit.command.CommandSender;
@@ -44,12 +47,15 @@ final class ElectionHarness {
         if (!storageService.load()) {
             throw new IllegalStateException("load failed");
         }
-        commands.put("start", new StartCommand(democracy, new ElectionFactory(persistentData), persistentData, storageService));
-        commands.put("cancel", new CancelCommand(democracy, persistentData, storageService));
-        commands.put("dropout", new DropOutCommand(democracy, persistentData, storageService));
-        commands.put("info", new InfoCommand(democracy, persistentData));
-        commands.put("run", new RunCommand(democracy, persistentData, new CandidateFactory(persistentData), storageService));
-        commands.put("vote", new VoteCommand(democracy, persistentData, new VoterFactory(persistentData), storageService));
+        Elections elections = VotingService.create(new LegacyJsonElectionStore(persistentData, storageService),
+                new FactionEligibility(() -> lookup, Bukkit::getPlayer));
+        BukkitNameDirectory names = new BukkitNameDirectory();
+        commands.put("start", new StartCommand(democracy, elections));
+        commands.put("cancel", new CancelCommand(democracy, elections));
+        commands.put("dropout", new DropOutCommand(democracy, elections));
+        commands.put("info", new InfoCommand(democracy, elections, names));
+        commands.put("run", new RunCommand(democracy, elections));
+        commands.put("vote", new VoteCommand(democracy, elections, names));
     }
 
     /** Runs {@code /d <args>} as Ponder's command service would: the rest of the arguments, or none. */

@@ -71,12 +71,12 @@ class DocumentationTest {
         PersistentData persistentData = new PersistentData();
         List<AbstractPluginCommand> commands = Arrays.asList(
                 new HelpCommand(),
-                new StartCommand(democracy, null, persistentData, null),
-                new CancelCommand(democracy, persistentData, null),
-                new DropOutCommand(democracy, persistentData, null),
-                new InfoCommand(democracy, persistentData),
-                new RunCommand(democracy, persistentData, null, null),
-                new VoteCommand(democracy, persistentData, null, null));
+                new StartCommand(democracy, null),
+                new CancelCommand(democracy, null),
+                new DropOutCommand(democracy, null),
+                new InfoCommand(democracy, null, null),
+                new RunCommand(democracy, null),
+                new VoteCommand(democracy, null, null));
 
         Map<String, String> expected = new TreeMap<>();
         expected.put("/d", new DefaultCommand(democracy).getPermissions().get(0));

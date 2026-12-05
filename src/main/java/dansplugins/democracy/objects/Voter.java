@@ -21,6 +21,12 @@ public class Voter implements Savable {
         electionUUID = election.getUUID();
     }
 
+    /** A voter record, for stores rebuilding records. */
+    public Voter(UUID playerUUID, UUID electionUUID) {
+        this.playerUUID = playerUUID;
+        this.electionUUID = electionUUID;
+    }
+
     /**
      * Rebuilds a voter from the map produced by {@link #save()}.
      */

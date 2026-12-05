@@ -1,12 +1,11 @@
 package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
-import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.VoterFactory;
-import dansplugins.democracy.objects.Candidate;
-import dansplugins.democracy.objects.Election;
-import dansplugins.democracy.services.StorageService;
-import org.bukkit.Bukkit;
+import dansplugins.democracy.ports.NameDirectory;
+import dansplugins.democracy.voting.core.Elections;
+import dansplugins.democracy.voting.model.ChoiceId;
+import dansplugins.democracy.voting.model.Election;
+import dansplugins.democracy.voting.model.VoterId;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -14,6 +13,7 @@ import preponderous.ponder.minecraft.bukkit.abs.AbstractPluginCommand;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -22,16 +22,14 @@ import java.util.UUID;
  */
 public class VoteCommand extends AbstractPluginCommand {
     private final Democracy democracy;
-    private final PersistentData persistentData;
-    private final VoterFactory voterFactory;
-    private final StorageService storageService;
+    private final Elections elections;
+    private final NameDirectory names;
 
-    public VoteCommand(Democracy democracy, PersistentData persistentData, VoterFactory voterFactory, StorageService storageService) {
+    public VoteCommand(Democracy democracy, Elections elections, NameDirectory names) {
         super(new ArrayList<>(Arrays.asList("vote")), new ArrayList<>(Arrays.asList("d.vote")));
         this.democracy = democracy;
-        this.persistentData = persistentData;
-        this.voterFactory = voterFactory;
-        this.storageService = storageService;
+        this.elections = elections;
+        this.names = names;
     }
 
     @Override
@@ -58,48 +56,52 @@ public class VoteCommand extends AbstractPluginCommand {
             return false;
         }
 
-        Election election = persistentData.getElectionForFaction(factionName);
-        if (election == null) {
+        // The election is read first so the candidate's name can be matched against its ballot,
+        // and so "already voted" is reported before an unknown name, as it always has been.
+        VoterId voter = VoterId.of(player.getUniqueId().toString());
+        Optional<Election> election = elections.electionIn(factionName);
+        if (!election.isPresent()) {
             player.sendMessage(ChatColor.RED + "There is no election currently in progress in your faction.");
             return false;
         }
-
-        if (election.isVoter(player.getUniqueId())) {
+        if (election.get().hasVoted(voter)) {
             player.sendMessage(ChatColor.RED + "You have already voted in this election.");
             return false;
         }
 
-        UUID targetUUID = findCandidateByName(election, args[0]);
-        if (targetUUID == null) {
+        ChoiceId choice = findCandidateByName(election.get(), args[0]);
+        if (choice == null) {
             player.sendMessage(ChatColor.RED + "That player is not a candidate in this election.");
             return false;
         }
 
-        Candidate candidate = persistentData.getCandidate(election.getUUID(), targetUUID);
-        if (candidate == null) {
-            player.sendMessage(ChatColor.RED + "That candidate's record could not be found. Your vote was not cast.");
-            return false;
+        switch (elections.cast(voter, factionName, choice)) {
+            case CAST:
+                player.sendMessage(ChatColor.GREEN + "Your vote for " + names.nameOf(UUID.fromString(choice.value())) + " has been cast.");
+                return true;
+            case NO_ELECTION:
+                player.sendMessage(ChatColor.RED + "There is no election currently in progress in your faction.");
+                return false;
+            case ALREADY_VOTED:
+                player.sendMessage(ChatColor.RED + "You have already voted in this election.");
+                return false;
+            case UNKNOWN_CHOICE:
+                player.sendMessage(ChatColor.RED + "That player is not a candidate in this election.");
+                return false;
+            default:
+                player.sendMessage(ChatColor.RED + "You may not vote in this election.");
+                return false;
         }
-
-        if (voterFactory.createVoter(player, election) == null) {
-            player.sendMessage(ChatColor.RED + "Your vote could not be recorded. Your vote was not cast.");
-            return false;
-        }
-
-        candidate.addVoter(player.getUniqueId());
-        storageService.save();
-        player.sendMessage(ChatColor.GREEN + "Your vote for " + Bukkit.getOfflinePlayer(targetUUID).getName() + " has been cast.");
-        return true;
     }
 
     /**
      * Matches the name against the election's own candidates, so a candidate who is offline can still be voted for.
      */
-    private UUID findCandidateByName(Election election, String name) {
-        for (UUID candidateUUID : election.getCandidateUUIDs()) {
-            String candidateName = Bukkit.getOfflinePlayer(candidateUUID).getName();
+    private ChoiceId findCandidateByName(Election election, String name) {
+        for (ChoiceId choice : election.choices()) {
+            String candidateName = names.nameOf(UUID.fromString(choice.value()));
             if (name.equalsIgnoreCase(candidateName)) {
-                return candidateUUID;
+                return choice;
             }
         }
         return null;

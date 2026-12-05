@@ -31,6 +31,14 @@ public class Election implements Savable {
         this.factionName = factionName;
     }
 
+    /** An election with the given identity and no candidates or voters, for stores rebuilding records. */
+    public Election(UUID electionUUID, LocalDateTime creationTimestamp, UUID creatorUUID, String factionName) {
+        this.electionUUID = electionUUID;
+        this.creationTimestamp = creationTimestamp;
+        this.creatorUUID = creatorUUID;
+        this.factionName = factionName;
+    }
+
     /**
      * Rebuilds an election from the map produced by {@link #save()}.
      */

@@ -7,6 +7,8 @@
 - end an election — an election can be cancelled without a winner (`/d cancel`); concluding one and installing the winner as faction leader is not built yet (#6)
 
 ### Domain Objects
-- Election
-- Candidate
-- Voter
+The election rules live in `dansplugins.democracy.voting`, which has no Bukkit or plugin code in it and is meant to become a standalone voting library (see CONTRIBUTING.md, Architecture):
+- `Election`: scope (the faction), creator, choices (candidates), voters and the votes each choice holds
+- `ElectionId`, `VoterId`, `ChoiceId`: opaque ids (the plugin uses UUIDs)
+
+The saved records in `elections.json`, `candidates.json` and `voters.json` are still the `Election`, `Candidate` and `Voter` classes in `dansplugins.democracy.objects`, read and written only by `LegacyJsonElectionStore`.

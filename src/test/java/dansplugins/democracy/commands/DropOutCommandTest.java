@@ -2,8 +2,6 @@ package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
-import dansplugins.democracy.factories.VoterFactory;
 import dansplugins.democracy.objects.Election;
 import dansplugins.democracy.integrators.FactionLookup;
 import dansplugins.democracy.services.StorageService;
@@ -29,7 +27,6 @@ class DropOutCommandTest {
     private FactionLookup factionLookup;
     private DropOutCommand dropOutCommand;
     private PersistentData persistentData;
-    private CandidateFactory candidateFactory;
     private Player player;
     private UUID playerUUID;
     private Election election;
@@ -48,9 +45,8 @@ class DropOutCommandTest {
         when(democracy.getFactionLookup()).thenReturn(factionLookup);
 
         persistentData = new PersistentData();
-        candidateFactory = new CandidateFactory(persistentData);
         storageService = mock(StorageService.class);
-        dropOutCommand = new DropOutCommand(democracy, persistentData, storageService);
+        dropOutCommand = new DropOutCommand(democracy, TestElections.over(persistentData, storageService, factionLookup, player));
 
         election = new Election(player, "TestFaction");
         persistentData.addElection(election);
@@ -62,16 +58,18 @@ class DropOutCommandTest {
     }
 
     @Test
-    void failsWhenTheCandidateRecordIsMissingFromPersistentData() {
+    void aCandidateListedWithoutARecordCanStillDropOut() {
+        // Changed in the ports-and-adapters refactor: the election's list is the source of truth
+        // (load repairs a missing record since #97), so this used to be refused and now succeeds.
         election.addCandidate(playerUUID);
 
-        assertFalse(dropOutCommand.execute(player));
-        assertTrue(election.isCandidate(playerUUID));
+        assertTrue(dropOutCommand.execute(player));
+        assertFalse(election.isCandidate(playerUUID));
     }
 
     @Test
     void droppingOutSavesStraightAway() {
-        candidateFactory.createCandidate(player, election);
+        Records.candidate(persistentData, player, election);
 
         dropOutCommand.execute(player);
 
@@ -87,7 +85,7 @@ class DropOutCommandTest {
 
     @Test
     void succeedsAndRemovesCandidate() {
-        candidateFactory.createCandidate(player, election);
+        Records.candidate(persistentData, player, election);
 
         assertTrue(dropOutCommand.execute(player));
         assertFalse(election.isCandidate(playerUUID));
@@ -96,7 +94,7 @@ class DropOutCommandTest {
 
     @Test
     void aPlayerInNoFactionCannotDropOut() {
-        candidateFactory.createCandidate(player, election);
+        Records.candidate(persistentData, player, election);
         when(factionLookup.getFactionName(player)).thenReturn(null);
 
         assertFalse(dropOutCommand.execute(player));
@@ -115,7 +113,7 @@ class DropOutCommandTest {
 
     @Test
     void anotherFactionsElectionIsNotDroppedOutOf() {
-        candidateFactory.createCandidate(player, election);
+        Records.candidate(persistentData, player, election);
         when(factionLookup.getFactionName(player)).thenReturn("OtherFaction");
 
         assertFalse(dropOutCommand.execute(player));
@@ -124,7 +122,7 @@ class DropOutCommandTest {
 
     @Test
     void argumentsAreIgnored() {
-        candidateFactory.createCandidate(player, election);
+        Records.candidate(persistentData, player, election);
 
         assertTrue(dropOutCommand.execute(player, new String[] { "anything" }));
         assertFalse(election.isCandidate(playerUUID));
@@ -136,8 +134,8 @@ class DropOutCommandTest {
         UUID voterUUID = UUID.randomUUID();
         Player voter = mock(Player.class);
         when(voter.getUniqueId()).thenReturn(voterUUID);
-        candidateFactory.createCandidate(player, election);
-        new VoterFactory(persistentData).createVoter(voter, election);
+        Records.candidate(persistentData, player, election);
+        Records.voter(persistentData, voter, election);
         persistentData.getCandidate(election.getUUID(), playerUUID).addVoter(voterUUID);
 
         assertTrue(dropOutCommand.execute(player));
@@ -146,7 +144,7 @@ class DropOutCommandTest {
         assertTrue(election.isVoter(voterUUID));
         assertNotNull(persistentData.getVoter(election.getUUID(), voterUUID));
 
-        candidateFactory.createCandidate(player, election);
+        Records.candidate(persistentData, player, election);
         assertEquals(0, persistentData.getCandidate(election.getUUID(), playerUUID).getNumVoter());
     }
 
