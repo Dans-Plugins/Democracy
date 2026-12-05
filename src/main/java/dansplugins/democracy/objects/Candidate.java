@@ -1,6 +1,8 @@
 package dansplugins.democracy.objects;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -65,6 +67,10 @@ public class Candidate implements Savable {
         }
         voterUUIDs.remove(playerUUID);
         return true;
+    }
+
+    public List<UUID> getVoterUUIDs() {
+        return Collections.unmodifiableList(voterUUIDs);
     }
 
     @Override

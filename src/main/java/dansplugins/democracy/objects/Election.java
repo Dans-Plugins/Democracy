@@ -108,6 +108,10 @@ public class Election implements Savable {
         return true;
     }
 
+    public List<UUID> getVoterUUIDs() {
+        return Collections.unmodifiableList(voterUUIDs);
+    }
+
     @Override
     public Map<String, String> save() {
         Map<String, String> data = new HashMap<>();

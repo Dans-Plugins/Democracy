@@ -244,6 +244,44 @@ class StorageServiceTest {
         assertTrue(dataFolder.isFile());
     }
 
+    @Test
+    void aSaveThatFailsPartWayReplacesNoneOfTheFiles() throws IOException {
+        assertTrue(storageService.load());
+        assertTrue(storageService.save());
+        byte[] electionsBefore = Files.readAllBytes(new File(dataFolder, StorageService.ELECTIONS_FILE).toPath());
+        persistentData.addElection(new Election(owner, "TestFaction"));
+        // a directory where the last temp file goes makes that write fail after the first two succeeded
+        Files.createDirectories(dataFolder.toPath().resolve(StorageService.VOTERS_FILE + ".tmp"));
+
+        assertFalse(storageService.save());
+
+        assertArrayEquals(electionsBefore,
+                Files.readAllBytes(new File(dataFolder, StorageService.ELECTIONS_FILE).toPath()));
+        assertFalse(new File(dataFolder, StorageService.ELECTIONS_FILE + ".tmp").exists());
+        assertFalse(new File(dataFolder, StorageService.CANDIDATES_FILE + ".tmp").exists());
+    }
+
+    @Test
+    void loadReconcilesRecordsLeftDisagreeingByACrashDuringRun() throws IOException {
+        // /d run crashed after elections.json was written: the election lists a candidate with no record
+        UUID electionUUID = UUID.randomUUID();
+        UUID candidateUUID = UUID.randomUUID();
+        writeFile(StorageService.ELECTIONS_FILE, "[{\"electionUUID\":\"" + electionUUID
+                + "\",\"creationTimestamp\":\"2026-12-04T22:00\",\"creatorUUID\":\"" + UUID.randomUUID()
+                + "\",\"factionName\":\"TestFaction\",\"candidateUUIDs\":\"[\\\"" + candidateUUID
+                + "\\\"]\",\"voterUUIDs\":\"[]\"}]");
+
+        assertTrue(storageService.load());
+
+        Candidate created = persistentData.getCandidate(electionUUID, candidateUUID);
+        assertNotNull(created);
+        assertEquals(0, created.getNumVoter());
+        assertTrue(storageService.save());
+        String candidatesOnDisk = new String(Files.readAllBytes(
+                new File(dataFolder, StorageService.CANDIDATES_FILE).toPath()), StandardCharsets.UTF_8);
+        assertTrue(candidatesOnDisk.contains(candidateUUID.toString()), candidatesOnDisk);
+    }
+
     private static Democracy democracyWithDataFolder(File folder) {
         Democracy democracy = mock(Democracy.class);
         when(democracy.getDataFolder()).thenReturn(folder);
