@@ -21,6 +21,7 @@ import com.google.gson.reflect.TypeToken;
 
 import dansplugins.democracy.Democracy;
 import dansplugins.democracy.data.PersistentData;
+import dansplugins.democracy.data.RecordReconciler;
 import dansplugins.democracy.objects.Candidate;
 import dansplugins.democracy.objects.Election;
 import dansplugins.democracy.objects.Voter;
@@ -57,7 +58,9 @@ public class StorageService {
     /**
      * Loads every stored election, candidate and voter into {@link PersistentData}. A file that
      * does not exist yet is treated as empty. Nothing is added to {@link PersistentData} until
-     * all three files have been read and parsed, so a failure leaves it exactly as it was.
+     * all three files have been read and parsed, so a failure leaves it exactly as it was. Records
+     * that disagree with each other after a crash are reconciled by {@link RecordReconciler}, which
+     * only adds missing links and logs each repair; the repairs reach the files on the next save.
      * @return Whether the data was loaded. On failure the cause has been logged and subsequent
      *         calls to {@link #save()} are refused.
      */
@@ -81,6 +84,8 @@ public class StorageService {
                 voters.add(new Voter(record));
             }
 
+            List<String> repairs = RecordReconciler.reconcile(elections, candidates, voters);
+
             for (Election election : elections) {
                 persistentData.addElection(election);
             }
@@ -93,6 +98,9 @@ public class StorageService {
             loadFailed = false;
             democracy.getLogger().info("Loaded " + elections.size() + " election(s), " + candidates.size()
                     + " candidate(s) and " + voters.size() + " voter(s).");
+            for (String repair : repairs) {
+                democracy.getLogger().warning("Election data disagreed with itself (#97): " + repair);
+            }
             return true;
         } catch (IOException | RuntimeException e) {
             // RuntimeException covers Gson's syntax errors and the rejection of a record that
@@ -120,12 +128,35 @@ public class StorageService {
             democracy.getLogger().severe("Election data was not saved because " + dataFolder + " could not be created.");
             return false;
         }
+        File[] targets = {
+                new File(dataFolder, ELECTIONS_FILE),
+                new File(dataFolder, CANDIDATES_FILE),
+                new File(dataFolder, VOTERS_FILE)};
+        List<List<Map<String, String>>> contents = new ArrayList<>();
+        contents.add(toRecords(persistentData.getElections()));
+        contents.add(toRecords(persistentData.getCandidates()));
+        contents.add(toRecords(persistentData.getVoters()));
+        // All three files are written in full before any of them replaces its predecessor (#97). A
+        // failure or crash while writing leaves the previous, consistent set on disk. Only a crash
+        // between the three moves, which take microseconds, can still leave them disagreeing, and
+        // load() reconciles that.
+        List<Path> temps = new ArrayList<>();
         try {
-            writeRecords(new File(dataFolder, ELECTIONS_FILE), toRecords(persistentData.getElections()));
-            writeRecords(new File(dataFolder, CANDIDATES_FILE), toRecords(persistentData.getCandidates()));
-            writeRecords(new File(dataFolder, VOTERS_FILE), toRecords(persistentData.getVoters()));
+            for (int i = 0; i < targets.length; i++) {
+                temps.add(writeTemp(targets[i], contents.get(i)));
+            }
+            for (int i = 0; i < targets.length; i++) {
+                moveIntoPlace(temps.get(i), targets[i].toPath());
+            }
             return true;
         } catch (IOException e) {
+            for (Path temp : temps) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException ignored) {
+                    // the next save overwrites it
+                }
+            }
             democracy.getLogger().log(Level.SEVERE, "Election data could not be saved to " + dataFolder + ".", e);
             return false;
         }
@@ -141,15 +172,18 @@ public class StorageService {
         }
     }
 
-    // Written to a sibling temp file and moved into place, so a JVM killed or a disk filled
-    // mid-write leaves the previous file intact instead of a truncated one that the next
+    // Each file goes to a sibling temp file that is then moved into place, so a JVM killed or a disk
+    // filled mid-write leaves the previous file intact instead of a truncated one that the next
     // load() would refuse -- which would lock every save() out until the file was repaired.
-    private void writeRecords(File file, List<Map<String, String>> records) throws IOException {
-        Path target = file.toPath();
-        Path temp = target.resolveSibling(file.getName() + ".tmp");
+    private Path writeTemp(File file, List<Map<String, String>> records) throws IOException {
+        Path temp = file.toPath().resolveSibling(file.getName() + ".tmp");
         try (Writer writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
             gson.toJson(records, writer);
         }
+        return temp;
+    }
+
+    private static void moveIntoPlace(Path temp, Path target) throws IOException {
         try {
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
