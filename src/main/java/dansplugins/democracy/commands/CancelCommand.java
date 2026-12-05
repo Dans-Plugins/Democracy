@@ -1,9 +1,8 @@
 package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
-import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.objects.Election;
-import dansplugins.democracy.services.StorageService;
+import dansplugins.democracy.voting.core.Elections;
+import dansplugins.democracy.voting.model.VoterId;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -18,14 +17,12 @@ import java.util.Arrays;
  */
 public class CancelCommand extends AbstractPluginCommand {
     private final Democracy democracy;
-    private final PersistentData persistentData;
-    private final StorageService storageService;
+    private final Elections elections;
 
-    public CancelCommand(Democracy democracy, PersistentData persistentData, StorageService storageService) {
+    public CancelCommand(Democracy democracy, Elections elections) {
         super(new ArrayList<>(Arrays.asList("cancel")), new ArrayList<>(Arrays.asList("d.cancel")));
         this.democracy = democracy;
-        this.persistentData = persistentData;
-        this.storageService = storageService;
+        this.elections = elections;
     }
 
     @Override
@@ -37,21 +34,22 @@ public class CancelCommand extends AbstractPluginCommand {
         Player player = (Player) commandSender;
 
         String factionName = democracy.getFactionLookup().getFactionName(player);
-        if (factionName == null || !democracy.getFactionLookup().leadsFaction(player)) {
+        if (factionName == null) {
             player.sendMessage(ChatColor.RED + "You must be the owner of a faction to cancel an election.");
             return false;
         }
 
-        Election election = persistentData.getElectionForFaction(factionName);
-        if (election == null) {
-            player.sendMessage(ChatColor.RED + "There is no election in progress in your faction.");
-            return false;
+        switch (elections.cancel(VoterId.of(player.getUniqueId().toString()), factionName)) {
+            case NOT_AUTHORISED:
+                player.sendMessage(ChatColor.RED + "You must be the owner of a faction to cancel an election.");
+                return false;
+            case NO_ELECTION:
+                player.sendMessage(ChatColor.RED + "There is no election in progress in your faction.");
+                return false;
+            default:
+                player.sendMessage(ChatColor.GREEN + "The election has been cancelled.");
+                return true;
         }
-
-        persistentData.removeElection(election);
-        storageService.save();
-        player.sendMessage(ChatColor.GREEN + "The election has been cancelled.");
-        return true;
     }
 
     @Override

@@ -1,11 +1,15 @@
 package dansplugins.democracy;
 
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
-import dansplugins.democracy.factories.ElectionFactory;
-import dansplugins.democracy.factories.VoterFactory;
+import dansplugins.democracy.adapters.BukkitNameDirectory;
+import dansplugins.democracy.adapters.FactionEligibility;
+import dansplugins.democracy.adapters.LegacyJsonElectionStore;
 import dansplugins.democracy.integrators.FactionLookup;
+import dansplugins.democracy.ports.NameDirectory;
+import dansplugins.democracy.voting.VotingService;
+import dansplugins.democracy.voting.core.Elections;
 import dansplugins.democracy.integrators.MedievalFactionsLookup;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -45,9 +49,10 @@ public final class Democracy extends PonderBukkitPlugin {
     private final ConfigService configService = new ConfigService(this);
     private final PersistentData persistentData = new PersistentData();
     private final StorageService storageService = new StorageService(this, persistentData);
-    private final ElectionFactory electionFactory = new ElectionFactory(persistentData);
-    private final CandidateFactory candidateFactory = new CandidateFactory(persistentData);
-    private final VoterFactory voterFactory = new VoterFactory(persistentData);
+    private final Elections elections = VotingService.create(
+            new LegacyJsonElectionStore(persistentData, storageService),
+            new FactionEligibility(this::getFactionLookup, Bukkit::getPlayer));
+    private final NameDirectory names = new BukkitNameDirectory();
     private final Logger logger = new Logger(this);
 
     // A no-op until the config has been read, so a command arriving before
@@ -212,12 +217,12 @@ public final class Democracy extends PonderBukkitPlugin {
         // saves once more on the way down
         ArrayList<AbstractPluginCommand> commands = new ArrayList<>(Arrays.asList(
                 new HelpCommand(),
-                new StartCommand(this, electionFactory, persistentData, storageService),
-                new CancelCommand(this, persistentData, storageService),
-                new DropOutCommand(this, persistentData, storageService),
-                new InfoCommand(this, persistentData),
-                new RunCommand(this, persistentData, candidateFactory, storageService),
-                new VoteCommand(this, persistentData, voterFactory, storageService)
+                new StartCommand(this, elections),
+                new CancelCommand(this, elections),
+                new DropOutCommand(this, elections),
+                new InfoCommand(this, elections, names),
+                new RunCommand(this, elections),
+                new VoteCommand(this, elections, names)
         ));
         commandService.initialize(commands, "That command wasn't found.");
     }

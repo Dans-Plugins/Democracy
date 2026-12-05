@@ -1,18 +1,15 @@
 package dansplugins.democracy.commands;
 
-import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.ElectionFactory;
-import dansplugins.democracy.services.StorageService;
+import dansplugins.democracy.Democracy;
+import dansplugins.democracy.voting.core.Elections;
+import dansplugins.democracy.voting.model.VoterId;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-
-import dansplugins.democracy.Democracy;
 import preponderous.ponder.minecraft.bukkit.abs.AbstractPluginCommand;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.UUID;
 
 /**
  * This command is intended to allow faction leaders to create elections.
@@ -20,16 +17,12 @@ import java.util.UUID;
  */
 public class StartCommand extends AbstractPluginCommand {
     private final Democracy democracy;
-    private final ElectionFactory electionFactory;
-    private final PersistentData persistentData;
-    private final StorageService storageService;
+    private final Elections elections;
 
-    public StartCommand(Democracy democracy, ElectionFactory electionFactory, PersistentData persistentData, StorageService storageService) {
+    public StartCommand(Democracy democracy, Elections elections) {
         super(new ArrayList<>(Arrays.asList("start")), new ArrayList<>(Arrays.asList("d.start")));
         this.democracy = democracy;
-        this.electionFactory = electionFactory;
-        this.persistentData = persistentData;
-        this.storageService = storageService;
+        this.elections = elections;
     }
 
     @Override
@@ -41,24 +34,22 @@ public class StartCommand extends AbstractPluginCommand {
         Player player = (Player) commandSender;
 
         String factionName = democracy.getFactionLookup().getFactionName(player);
-        if (factionName == null || !democracy.getFactionLookup().leadsFaction(player)) {
+        if (factionName == null) {
             player.sendMessage(ChatColor.RED + "You must be the owner of a faction to start an election.");
             return false;
         }
 
-        if (persistentData.getElectionForFaction(factionName) != null) {
-            player.sendMessage(ChatColor.RED + "An election is already in progress.");
-            return false;
+        switch (elections.start(VoterId.of(player.getUniqueId().toString()), factionName)) {
+            case NOT_AUTHORISED:
+                player.sendMessage(ChatColor.RED + "You must be the owner of a faction to start an election.");
+                return false;
+            case ALREADY_RUNNING:
+                player.sendMessage(ChatColor.RED + "An election is already in progress.");
+                return false;
+            default:
+                player.sendMessage(ChatColor.GREEN + "Election has been started.");
+                return true;
         }
-
-        UUID electionUUID = electionFactory.createElection(player, factionName);
-        if (electionUUID == null) {
-            player.sendMessage(ChatColor.RED + "An election is already in progress.");
-            return false;
-        }
-        storageService.save();
-        player.sendMessage(ChatColor.GREEN + "Election has been started.");
-        return true;
     }
 
     @Override

@@ -1,9 +1,8 @@
 package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
+import dansplugins.democracy.adapters.BukkitNameDirectory;
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
-import dansplugins.democracy.factories.VoterFactory;
 import dansplugins.democracy.objects.Candidate;
 import dansplugins.democracy.objects.Election;
 import dansplugins.democracy.objects.Voter;
@@ -34,8 +33,6 @@ class VoteCommandTest {
     private FactionLookup factionLookup;
     private VoteCommand voteCommand;
     private PersistentData persistentData;
-    private CandidateFactory candidateFactory;
-    private VoterFactory voterFactory;
     private Player voter;
     private Player candidatePlayer;
     private UUID candidateUUID;
@@ -88,16 +85,14 @@ class VoteCommandTest {
         when(democracy.getFactionLookup()).thenReturn(factionLookup);
 
         persistentData = new PersistentData();
-        candidateFactory = new CandidateFactory(persistentData);
-        voterFactory = new VoterFactory(persistentData);
         storageService = mock(StorageService.class);
-        voteCommand = new VoteCommand(democracy, persistentData, voterFactory, storageService);
+        voteCommand = new VoteCommand(democracy, TestElections.over(persistentData, storageService, factionLookup, voter), new BukkitNameDirectory());
 
         election = new Election(voter, "TestFaction");
         persistentData.addElection(election);
-        candidateFactory.createCandidate(candidatePlayer, election);
-        candidateFactory.createCandidate(otherCandidatePlayer, election);
-        candidateFactory.createCandidate(offlineCandidatePlayer, election);
+        Records.candidate(persistentData, candidatePlayer, election);
+        Records.candidate(persistentData, otherCandidatePlayer, election);
+        Records.candidate(persistentData, offlineCandidatePlayer, election);
     }
 
     private void stubOfflinePlayerName(UUID playerUUID, String name) {
@@ -222,29 +217,35 @@ class VoteCommandTest {
     }
 
     @Test
-    void failsWhenTheCandidateRecordIsMissingFromPersistentData() {
+    void aVoteForACandidateListedWithoutARecordCreatesTheRecord() {
+        // Changed in the ports-and-adapters refactor: the election's list is the source of truth
+        // (load repairs a missing record since #97), so this vote used to be refused and now counts.
         Election electionWithoutRecords = new Election(voter, "TestFaction");
         electionWithoutRecords.addCandidate(candidateUUID);
         persistentData.removeElection(election);
         persistentData.addElection(electionWithoutRecords);
 
-        assertFalse(voteCommand.execute(voter, new String[] { "CandidateName" }));
-        assertFalse(electionWithoutRecords.isVoter(voter.getUniqueId()));
+        assertTrue(voteCommand.execute(voter, new String[] { "CandidateName" }));
+        assertTrue(electionWithoutRecords.isVoter(voter.getUniqueId()));
+        assertEquals(1, persistentData.getCandidate(electionWithoutRecords.getUUID(), candidateUUID).getNumVoter());
     }
 
     @Test
-    void failsWhenTheVoterRecordCannotBeCreated() {
+    void aLeftoverVoterRecordTheElectionDoesNotListIsReusedForTheVote() {
+        // Changed in the ports-and-adapters refactor: whether someone has voted is read from the
+        // election's list, so a leftover voter record no longer blocks the vote; it is reused.
         persistentData.addVoter(new Voter(voter, election));
 
-        assertFalse(voteCommand.execute(voter, new String[] { "CandidateName" }));
-        assertEquals(0, persistentData.getCandidate(election.getUUID(), candidateUUID).getNumVoter());
+        assertTrue(voteCommand.execute(voter, new String[] { "CandidateName" }));
+        assertEquals(1, persistentData.getCandidate(election.getUUID(), candidateUUID).getNumVoter());
+        assertEquals(1, persistentData.getVoters().size());
     }
 
     @Test
     void aPlayerWhoVotedInAnEarlierElectionStillGetsOneVoteInTheCurrentOne() {
         Election earlierElection = new Election(voter, "EarlierFaction");
         persistentData.addElection(earlierElection);
-        voterFactory.createVoter(voter, earlierElection);
+        Records.voter(persistentData, voter, earlierElection);
 
         assertTrue(voteCommand.execute(voter, new String[] { "CandidateName" }));
         assertFalse(voteCommand.execute(voter, new String[] { "OtherCandidateName" }));

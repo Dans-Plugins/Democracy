@@ -25,6 +25,12 @@ public class Candidate implements Savable {
         electionUUID = election.getUUID();
     }
 
+    /** A candidate record with no votes, for stores rebuilding records. */
+    public Candidate(UUID playerUUID, UUID electionUUID) {
+        this.playerUUID = playerUUID;
+        this.electionUUID = electionUUID;
+    }
+
     /**
      * Rebuilds a candidate from the map produced by {@link #save()}.
      */

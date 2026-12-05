@@ -1,8 +1,9 @@
 package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
+import dansplugins.democracy.adapters.BukkitNameDirectory;
+import dansplugins.democracy.services.StorageService;
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
 import dansplugins.democracy.objects.Candidate;
 import dansplugins.democracy.objects.Election;
 import dansplugins.democracy.integrators.FactionLookup;
@@ -52,7 +53,7 @@ class InfoCommandTest {
         when(democracy.getFactionLookup()).thenReturn(factionLookup);
 
         persistentData = new PersistentData();
-        infoCommand = new InfoCommand(democracy, persistentData);
+        infoCommand = new InfoCommand(democracy, TestElections.over(persistentData, mock(StorageService.class), factionLookup, player), new BukkitNameDirectory());
     }
 
     @AfterEach
@@ -77,7 +78,7 @@ class InfoCommandTest {
     void succeedsWhenElectionInProgress() {
         Election election = new Election(player, "TestFaction");
         persistentData.addElection(election);
-        new CandidateFactory(persistentData).createCandidate(player, election);
+        Records.candidate(persistentData, player, election);
 
         assertTrue(infoCommand.execute(player));
     }
@@ -103,7 +104,7 @@ class InfoCommandTest {
         Election election = new Election(player, "TestFaction");
         persistentData.addElection(election);
         Player candidatePlayer = playerNamed("CandidateName");
-        new CandidateFactory(persistentData).createCandidate(candidatePlayer, election);
+        Records.candidate(persistentData, candidatePlayer, election);
         Candidate candidate = persistentData.getCandidate(election.getUUID(), candidatePlayer.getUniqueId());
         candidate.addVoter(UUID.randomUUID());
         candidate.addVoter(UUID.randomUUID());
@@ -121,7 +122,7 @@ class InfoCommandTest {
         Election election = new Election(player, "TestFaction");
         persistentData.addElection(election);
         Player candidatePlayer = playerNamed(null);
-        new CandidateFactory(persistentData).createCandidate(candidatePlayer, election);
+        Records.candidate(persistentData, candidatePlayer, election);
 
         assertTrue(infoCommand.execute(player));
 

@@ -1,8 +1,12 @@
 package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
+import dansplugins.democracy.adapters.FactionEligibility;
+import dansplugins.democracy.adapters.LegacyJsonElectionStore;
+import dansplugins.democracy.voting.core.Elections;
+import dansplugins.democracy.voting.model.ElectionId;
+import java.time.Clock;
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.ElectionFactory;
 import dansplugins.democracy.integrators.FactionLookup;
 import dansplugins.democracy.objects.Election;
 import dansplugins.democracy.services.StorageService;
@@ -45,9 +49,8 @@ class StartCommandTest {
         when(democracy.getFactionLookup()).thenReturn(factionLookup);
 
         persistentData = new PersistentData();
-        ElectionFactory electionFactory = new ElectionFactory(persistentData);
         storageService = mock(StorageService.class);
-        startCommand = new StartCommand(democracy, electionFactory, persistentData, storageService);
+        startCommand = new StartCommand(democracy, TestElections.over(persistentData, storageService, factionLookup, player));
     }
 
     @Test
@@ -97,10 +100,14 @@ class StartCommandTest {
     }
 
     @Test
-    void anElectionTheFactoryRefusesIsReportedAndNotSaved() {
-        ElectionFactory refusingFactory = mock(ElectionFactory.class);
-        when(refusingFactory.createElection(player, "TestFaction")).thenReturn(null);
-        StartCommand command = new StartCommand(democracy, refusingFactory, persistentData, storageService);
+    void anElectionTheStoreRefusesIsReportedAndNotSaved() {
+        // the store refuses an election whose id it already holds, as the factory refused one
+        Election other = new Election(player, "OtherFaction");
+        persistentData.addElection(other);
+        Elections refusing = new Elections(new LegacyJsonElectionStore(persistentData, storageService),
+                new FactionEligibility(() -> factionLookup, uuid -> player),
+                () -> ElectionId.of(other.getUUID().toString()), Clock.systemDefaultZone());
+        StartCommand command = new StartCommand(democracy, refusing);
 
         assertFalse(command.execute(player));
         verify(player).sendMessage(ChatColor.RED + "An election is already in progress.");

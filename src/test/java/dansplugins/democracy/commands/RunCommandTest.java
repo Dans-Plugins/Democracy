@@ -2,7 +2,6 @@ package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
 import dansplugins.democracy.objects.Candidate;
 import dansplugins.democracy.objects.Election;
 import dansplugins.democracy.integrators.FactionLookup;
@@ -15,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -26,7 +26,6 @@ import static org.mockito.Mockito.when;
 class RunCommandTest {
     private RunCommand runCommand;
     private PersistentData persistentData;
-    private CandidateFactory candidateFactory;
     private Player player;
     private UUID playerUUID;
     private FactionLookup factionLookup;
@@ -45,9 +44,8 @@ class RunCommandTest {
         when(democracy.getFactionLookup()).thenReturn(factionLookup);
 
         persistentData = new PersistentData();
-        candidateFactory = new CandidateFactory(persistentData);
         storageService = mock(StorageService.class);
-        runCommand = new RunCommand(democracy, persistentData, candidateFactory, storageService);
+        runCommand = new RunCommand(democracy, TestElections.over(persistentData, storageService, factionLookup, player));
     }
 
     @Test
@@ -116,23 +114,26 @@ class RunCommandTest {
     }
 
     @Test
-    void aStaleCandidateRecordIsReportedRatherThanConfirmed() {
+    void aStaleCandidateRecordIsReusedAndTheCandidacyConfirmed() {
+        // Changed in the ports-and-adapters refactor: the election's list is the source of truth,
+        // so a leftover record is taken back into the election (as the #97 load repair does)
+        // instead of the candidacy being refused (#95).
         Election election = electionWithStaleCandidateRecord();
 
-        assertFalse(runCommand.execute(player));
+        assertTrue(runCommand.execute(player));
 
-        assertFalse(election.isCandidate(playerUUID));
-        verify(player).sendMessage(ChatColor.RED + "Your candidacy could not be recorded. You are not a candidate in this election.");
-        verify(player, never()).sendMessage(ChatColor.GREEN + "You are now a candidate in the election.");
+        assertTrue(election.isCandidate(playerUUID));
+        assertEquals(1, persistentData.getCandidates().size());
+        verify(player).sendMessage(ChatColor.GREEN + "You are now a candidate in the election.");
     }
 
     @Test
-    void aCandidacyThatWasNotRecordedDoesNotSave() {
+    void aCandidacyOverAStaleRecordIsSaved() {
         electionWithStaleCandidateRecord();
 
         runCommand.execute(player);
 
-        verify(storageService, never()).save();
+        verify(storageService).save();
     }
 
     /**

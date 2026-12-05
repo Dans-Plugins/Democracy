@@ -2,9 +2,6 @@ package dansplugins.democracy.commands;
 
 import dansplugins.democracy.Democracy;
 import dansplugins.democracy.data.PersistentData;
-import dansplugins.democracy.factories.CandidateFactory;
-import dansplugins.democracy.factories.ElectionFactory;
-import dansplugins.democracy.factories.VoterFactory;
 import dansplugins.democracy.integrators.FactionLookup;
 import dansplugins.democracy.objects.Election;
 import dansplugins.democracy.services.StorageService;
@@ -49,7 +46,7 @@ class CancelCommandTest {
 
         persistentData = new PersistentData();
         storageService = mock(StorageService.class);
-        cancelCommand = new CancelCommand(democracy, persistentData, storageService);
+        cancelCommand = new CancelCommand(democracy, TestElections.over(persistentData, storageService, factionLookup, player));
 
         election = new Election(player, "TestFaction");
         persistentData.addElection(election);
@@ -72,8 +69,8 @@ class CancelCommandTest {
 
     @Test
     void cancellingRemovesTheElectionsCandidateAndVoterRecords() {
-        new CandidateFactory(persistentData).createCandidate(player, election);
-        new VoterFactory(persistentData).createVoter(player, election);
+        Records.candidate(persistentData, player, election);
+        Records.voter(persistentData, player, election);
 
         cancelCommand.execute(player);
 
@@ -118,7 +115,7 @@ class CancelCommandTest {
     void anotherElectionCanBeStartedOnceTheFirstIsCancelled() {
         cancelCommand.execute(player);
 
-        StartCommand startCommand = new StartCommand(democracy, new ElectionFactory(persistentData), persistentData, storageService);
+        StartCommand startCommand = new StartCommand(democracy, TestElections.over(persistentData, storageService, factionLookup, player));
         assertTrue(startCommand.execute(player));
     }
 

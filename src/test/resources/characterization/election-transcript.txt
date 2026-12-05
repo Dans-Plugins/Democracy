@@ -1,0 +1,263 @@
+== first server run
+> Nob: /d start
+  < §cYou must be the owner of a faction to start an election.
+  = false
+> Ann: /d start
+  < §cYou must be the owner of a faction to start an election.
+  = false
+> Lead: /d info
+  < §cThere is no election currently in progress in your faction.
+  = false
+> Lead: /d cancel
+  < §cThere is no election in progress in your faction.
+  = false
+> Ann: /d run
+  < §cThere is no election currently in progress in your faction.
+  = false
+> Ann: /d vote
+  < §cUsage: /d vote <candidate>
+  = false
+> Ann: /d vote Lead
+  < §cThere is no election currently in progress in your faction.
+  = false
+> Ann: /d dropout
+  < §cYou are not currently a candidate in an election.
+  = false
+> Lead: /d start
+  < §aElection has been started.
+  = true
+> Lead: /d start
+  < §cAn election is already in progress.
+  = false
+> Ann: /d run
+  < §aYou are now a candidate in the election.
+  = true
+> Ann: /d run
+  < §cYou are already a candidate in this election.
+  = false
+> Bob: /d run
+  < §aYou are now a candidate in the election.
+  = true
+> Cy: /d dropout
+  < §cYou are not currently a candidate in an election.
+  = false
+> Cy: /d vote
+  < §cUsage: /d vote <candidate>
+  = false
+> Cy: /d vote Zed
+  < §cThat player is not a candidate in this election.
+  = false
+> Cy: /d vote Lead
+  < §cThat player is not a candidate in this election.
+  = false
+> Cy: /d vote aNN
+  < §aYour vote for Ann has been cast.
+  = true
+> Cy: /d vote Bob
+  < §cYou have already voted in this election.
+  = false
+> Lead: /d vote Bob
+  < §aYour vote for Bob has been cast.
+  = true
+> Bob: /d vote Bob
+  < §aYour vote for Bob has been cast.
+  = true
+> Lead: /d info
+  < §b=== Election Info ===
+  < §bStarted by: Lead
+  < §bAnn: 1 vote(s)
+  < §bBob: 2 vote(s)
+  = true
+> Bob: /d dropout
+  < §aYou have dropped out of the election.
+  = true
+> Bob: /d dropout
+  < §cYou are not currently a candidate in an election.
+  = false
+> Lead: /d vote Ann
+  < §cYou have already voted in this election.
+  = false
+> Ann: /d info
+  < §b=== Election Info ===
+  < §bStarted by: Lead
+  < §bAnn: 1 vote(s)
+  = true
+> Bob: /d run
+  < §aYou are now a candidate in the election.
+  = true
+> Ann: /d vote Bob
+  < §aYour vote for Bob has been cast.
+  = true
+> Cy: /d info
+  < §b=== Election Info ===
+  < §bStarted by: Lead
+  < §bAnn: 1 vote(s)
+  < §bBob: 1 vote(s)
+  = true
+> Dee: /d start
+  < §aElection has been started.
+  = true
+> Eve: /d run
+  < §aYou are now a candidate in the election.
+  = true
+> Dee: /d vote Eve
+  < §aYour vote for Eve has been cast.
+  = true
+> Eve: /d info
+  < §b=== Election Info ===
+  < §bStarted by: Dee
+  < §bEve: 1 vote(s)
+  = true
+> Nob: /d run
+  < §cYou must be in a faction to run in an election.
+  = false
+> Nob: /d vote Ann
+  < §cYou must be in a faction to vote in an election.
+  = false
+> Nob: /d info
+  < §cYou must be in a faction to view election information.
+  = false
+> Nob: /d dropout
+  < §cYou must be in a faction to drop out of an election.
+  = false
+> Nob: /d cancel
+  < §cYou must be the owner of a faction to cancel an election.
+  = false
+> Ann: /d cancel
+  < §cYou must be the owner of a faction to cancel an election.
+  = false
+> console: /d start
+  < This command cannot be used in the console.
+  = false
+> console: /d info
+  < This command cannot be used in the console.
+  = false
+-- elections.json 2 record(s)
+{
+  "candidateUUIDs": "[\"<Ann>\",\"<Bob>\"]",
+  "creationTimestamp": "<time>",
+  "creatorUUID": "<Lead>",
+  "electionUUID": "<election:Red>",
+  "factionName": "Red",
+  "voterUUIDs": "[\"<Cy>\",\"<Lead>\",\"<Bob>\",\"<Ann>\"]"
+}
+{
+  "candidateUUIDs": "[\"<Eve>\"]",
+  "creationTimestamp": "<time>",
+  "creatorUUID": "<Dee>",
+  "electionUUID": "<election:blue>",
+  "factionName": "blue",
+  "voterUUIDs": "[\"<Dee>\"]"
+}
+-- candidates.json 3 record(s)
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Ann>",
+  "voterUUIDs": "[\"<Cy>\"]"
+}
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Bob>",
+  "voterUUIDs": "[\"<Ann>\"]"
+}
+{
+  "electionUUID": "<election:blue>",
+  "playerUUID": "<Eve>",
+  "voterUUIDs": "[\"<Dee>\"]"
+}
+-- voters.json 5 record(s)
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Ann>"
+}
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Bob>"
+}
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Cy>"
+}
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Lead>"
+}
+{
+  "electionUUID": "<election:blue>",
+  "playerUUID": "<Dee>"
+}
+== after a restart
+> Lead: /d info
+  < §b=== Election Info ===
+  < §bStarted by: Lead
+  < §bAnn: 1 vote(s)
+  < §bBob: 1 vote(s)
+  = true
+> Dee: /d info
+  < §b=== Election Info ===
+  < §bStarted by: Dee
+  < §bEve: 1 vote(s)
+  = true
+> Lead: /d cancel
+  < §aThe election has been cancelled.
+  = true
+> Lead: /d cancel
+  < §cThere is no election in progress in your faction.
+  = false
+> Lead: /d info
+  < §cThere is no election currently in progress in your faction.
+  = false
+> Ann: /d run
+  < §cThere is no election currently in progress in your faction.
+  = false
+> Lead: /d start
+  < §aElection has been started.
+  = true
+> Ann: /d run
+  < §aYou are now a candidate in the election.
+  = true
+> Cy: /d vote Ann
+  < §aYour vote for Ann has been cast.
+  = true
+> Lead: /d info
+  < §b=== Election Info ===
+  < §bStarted by: Lead
+  < §bAnn: 1 vote(s)
+  = true
+-- elections.json 2 record(s)
+{
+  "candidateUUIDs": "[\"<Ann>\"]",
+  "creationTimestamp": "<time>",
+  "creatorUUID": "<Lead>",
+  "electionUUID": "<election:Red>",
+  "factionName": "Red",
+  "voterUUIDs": "[\"<Cy>\"]"
+}
+{
+  "candidateUUIDs": "[\"<Eve>\"]",
+  "creationTimestamp": "<time>",
+  "creatorUUID": "<Dee>",
+  "electionUUID": "<election:blue>",
+  "factionName": "blue",
+  "voterUUIDs": "[\"<Dee>\"]"
+}
+-- candidates.json 2 record(s)
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Ann>",
+  "voterUUIDs": "[\"<Cy>\"]"
+}
+{
+  "electionUUID": "<election:blue>",
+  "playerUUID": "<Eve>",
+  "voterUUIDs": "[\"<Dee>\"]"
+}
+-- voters.json 2 record(s)
+{
+  "electionUUID": "<election:Red>",
+  "playerUUID": "<Cy>"
+}
+{
+  "electionUUID": "<election:blue>",
+  "playerUUID": "<Dee>"
+}

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The election rules now live in a self-contained `voting` package (a pure core behind ports for storage, eligibility and ids), ready to become a standalone voting library. Commands, messages and the data files are unchanged; a scripted session through every command gives the same messages and files as before. One difference: records that disagree with each other in memory are now handled like the load-time repair of #97 does (the election's own lists win), so `/d run`, `/d vote` and `/d dropout` no longer refuse with "could not be recorded" or "could not be found" messages. Since #97 such records cannot come from disk or from a command.
+
 ### Fixed
 
 - A crash during a save can no longer leave the election files disagreeing with each other in most cases, and the plugin repairs the disagreements it finds when it loads them. A save used to replace `elections.json`, `candidates.json` and `voters.json` one after another, so a crash between them could leave, for example, a candidate the election lists but who has no record (`/d dropout` then said the record could not be found and `/d info` showed 0 votes), or a record of a candidate who had dropped out (`/d run` then refused them). A save now writes all three files in full before replacing any of them, and a failed save leaves the previous files as they were. On load, a missing record or link is recreated from the one that exists, and every repair is logged as a warning. Nothing is deleted: a candidate whose dropout was interrupted is listed again (they can drop out again), and records of an election cancelled mid-save are kept and logged. The one repair that removes anything: a player whose vote was lost in a crash before it was stored or confirmed to them is taken off the election's list of voters, so they can vote again (#97).
