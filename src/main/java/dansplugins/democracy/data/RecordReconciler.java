@@ -19,8 +19,8 @@ import java.util.UUID;
  * itself in {@link Candidate}'s voter list. A save writes the election file first, so after a crash
  * the election can be ahead of or behind the other two files.
  *
- * <p>Repairs only <em>add</em>: a missing link or record is created from the one that exists.
- * No stored vote, candidacy or record is ever removed. The one repair that removes something is
+ * <p>A missing link or record is created from the one that exists. No stored vote, candidacy
+ * or record is ever removed. The one repair that removes something is
  * an entry in an election's voter list for a player whose vote and voter record are both missing:
  * a crash during {@code /d vote} after the election file was written, before the vote was stored
  * or confirmed to the player. They are unlisted so they can vote again. Records of an election

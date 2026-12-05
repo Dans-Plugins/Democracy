@@ -60,7 +60,7 @@ public class StorageService {
      * does not exist yet is treated as empty. Nothing is added to {@link PersistentData} until
      * all three files have been read and parsed, so a failure leaves it exactly as it was. Records
      * that disagree with each other after a crash are reconciled by {@link RecordReconciler}, which
-     * only adds missing links and logs each repair; the repairs reach the files on the next save.
+     * restores missing records and links and logs each repair; the repairs reach the files on the next save.
      * @return Whether the data was loaded. On failure the cause has been logged and subsequent
      *         calls to {@link #save()} are refused.
      */
